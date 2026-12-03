@@ -38,6 +38,7 @@ public class MedicineDto {
         @Min(value = 0, message = "단가는 0 이상이어야 합니다.")
         private Long unitPrice;
 
+        @Min(value = 0, message = "총액은 0 이상이어야 합니다.")
         private Long totalPrice;
         private String supplier;
         private LocalDate expiryDate;

@@ -17,12 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class HealthLogService {
+
+    private static final int MAX_PAGE_SIZE = 1000;
 
     private final HealthLogRepository healthLogRepository;
     private final MedicineLedgerRepository medicineLedgerRepository;
@@ -31,7 +37,8 @@ public class HealthLogService {
                                                    Integer grade, Integer classNo,
                                                    String symptomCode, String keyword,
                                                    int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize);
         Page<HealthLog> result = healthLogRepository.searchPage(
                 startDate, endDate, grade, classNo, symptomCode, keyword, pageable
         );
@@ -97,9 +104,17 @@ public class HealthLogService {
         HealthLog healthLog = healthLogRepository.findById(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "보건일지를 찾을 수 없습니다."));
 
-        // 1. 기존 투약 약품 출고량을 IN(수정원복) 처리
-        if (healthLog.getMedicines() != null && !healthLog.getMedicines().isEmpty()) {
-            for (HealthLogMedicine oldMed : healthLog.getMedicines()) {
+        List<HealthLogMedicine> oldMedicines = healthLog.getMedicines() != null
+                ? healthLog.getMedicines()
+                : Collections.emptyList();
+        List<HealthLogDto.MedicineItemRequest> newMedicines = request.getMedicines() != null
+                ? request.getMedicines()
+                : Collections.emptyList();
+        boolean medicinesChanged = !isSameMedicineList(oldMedicines, newMedicines);
+
+        // 1. 투약 약품 목록이 실제로 변경된 경우에만 기존 출고량을 IN(수정원복) 처리
+        if (medicinesChanged && !oldMedicines.isEmpty()) {
+            for (HealthLogMedicine oldMed : oldMedicines) {
                 recordStockIn(
                         request.getVisitDate(),
                         oldMed.getMedicineCode(),
@@ -128,20 +143,18 @@ public class HealthLogService {
                 request.getMemo()
         );
 
-        healthLog.clearMedicines();
-        if (request.getMedicines() != null) {
-            for (HealthLogDto.MedicineItemRequest item : request.getMedicines()) {
+        if (medicinesChanged) {
+            healthLog.clearMedicines();
+            for (HealthLogDto.MedicineItemRequest item : newMedicines) {
                 healthLog.addMedicine(HealthLogMedicine.builder()
                         .medicineCode(item.getMedicineCode())
                         .medicineName(item.getMedicineName())
                         .quantity(item.getQuantity())
                         .build());
             }
-        }
 
-        // 3. 변경된 약품 목록 기준으로 재출고 기록
-        if (request.getMedicines() != null) {
-            for (HealthLogDto.MedicineItemRequest item : request.getMedicines()) {
+            // 3. 변경된 약품 목록 기준으로 재출고 기록
+            for (HealthLogDto.MedicineItemRequest item : newMedicines) {
                 recordStockOut(
                         healthLog.getVisitDate(),
                         item.getMedicineCode(),
@@ -154,6 +167,22 @@ public class HealthLogService {
         }
 
         return HealthLogDto.Response.from(healthLog);
+    }
+
+    private boolean isSameMedicineList(List<HealthLogMedicine> oldList, List<HealthLogDto.MedicineItemRequest> newList) {
+        if (oldList.size() != newList.size()) {
+            return false;
+        }
+        for (int i = 0; i < oldList.size(); i++) {
+            HealthLogMedicine o = oldList.get(i);
+            HealthLogDto.MedicineItemRequest n = newList.get(i);
+            if (!Objects.equals(o.getMedicineCode(), n.getMedicineCode())
+                    || !Objects.equals(o.getMedicineName(), n.getMedicineName())
+                    || !Objects.equals(o.getQuantity(), n.getQuantity())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Transactional
@@ -179,7 +208,11 @@ public class HealthLogService {
 
     @Transactional
     public int changeDate(HealthLogDto.ChangeDateRequest request) {
-        List<HealthLog> logs = healthLogRepository.findAllById(request.getIds());
+        Set<Long> distinctIds = new LinkedHashSet<>(request.getIds());
+        List<HealthLog> logs = healthLogRepository.findAllById(distinctIds);
+        if (logs.size() != distinctIds.size()) {
+            throw new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 보건일지가 포함되어 있습니다.");
+        }
         for (HealthLog log : logs) {
             log.changeVisitDate(request.getTargetDate());
         }
@@ -194,7 +227,7 @@ public class HealthLogService {
     }
 
     private int getCurrentStock(String medicineCode) {
-        return medicineLedgerRepository.findTopByMedicineCodeOrderByIdDesc(medicineCode)
+        return medicineLedgerRepository.findFirstByMedicineCodeOrderByIdDesc(medicineCode)
                 .map(MedicineLedger::getStockQuantity)
                 .orElse(0);
     }

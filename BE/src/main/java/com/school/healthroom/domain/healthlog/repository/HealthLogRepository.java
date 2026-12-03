@@ -14,6 +14,8 @@ public interface HealthLogRepository extends JpaRepository<HealthLog, Long> {
 
     long countByVisitDate(LocalDate visitDate);
 
+    boolean existsBySymptomCodeOrTreatmentCode(String symptomCode, String treatmentCode);
+
     long countByVisitDateBetween(LocalDate startDate, LocalDate endDate);
 
     List<HealthLog> findTop5ByOrderByVisitDateDescVisitTimeDescIdDesc();

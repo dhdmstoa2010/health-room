@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface HealthLogMedicineRepository extends JpaRepository<HealthLogMedicine, Long> {
 
+    boolean existsByMedicineCode(String medicineCode);
+
     @Query("SELECT hm FROM HealthLogMedicine hm JOIN FETCH hm.healthLog h " +
            "WHERE (:startDate IS NULL OR h.visitDate >= :startDate) " +
            "AND (:endDate IS NULL OR h.visitDate <= :endDate)")

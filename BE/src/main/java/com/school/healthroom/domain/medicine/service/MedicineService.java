@@ -164,7 +164,7 @@ public class MedicineService {
     }
 
     private int getCurrentStock(String medicineCode) {
-        return medicineLedgerRepository.findTopByMedicineCodeOrderByIdDesc(medicineCode)
+        return medicineLedgerRepository.findFirstByMedicineCodeOrderByIdDesc(medicineCode)
                 .map(MedicineLedger::getStockQuantity)
                 .orElse(0);
     }

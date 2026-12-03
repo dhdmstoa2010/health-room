@@ -23,7 +23,9 @@ public interface MedicinePurchaseRepository extends JpaRepository<MedicinePurcha
                                   @Param("endDate") LocalDate endDate,
                                   @Param("keyword") String keyword);
 
-    @Modifying
+    boolean existsByMedicineCode(String medicineCode);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM MedicinePurchase m WHERE m.purchaseDate < :cutoffDate")
     int deleteByPurchaseDateBefore(@Param("cutoffDate") LocalDate cutoffDate);
 }

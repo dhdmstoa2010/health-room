@@ -3,6 +3,9 @@ package com.school.healthroom.domain.commoncode.service;
 import com.school.healthroom.domain.commoncode.dto.CommonCodeDto;
 import com.school.healthroom.domain.commoncode.entity.CommonCode;
 import com.school.healthroom.domain.commoncode.repository.CommonCodeRepository;
+import com.school.healthroom.domain.healthlog.repository.HealthLogMedicineRepository;
+import com.school.healthroom.domain.healthlog.repository.HealthLogRepository;
+import com.school.healthroom.domain.medicine.repository.MedicinePurchaseRepository;
 import com.school.healthroom.global.error.CustomException;
 import com.school.healthroom.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +20,9 @@ import java.util.List;
 public class CommonCodeService {
 
     private final CommonCodeRepository commonCodeRepository;
+    private final HealthLogRepository healthLogRepository;
+    private final HealthLogMedicineRepository healthLogMedicineRepository;
+    private final MedicinePurchaseRepository medicinePurchaseRepository;
 
     public List<CommonCodeDto.Response> getCommonCodes(String groupCode, Boolean useYn) {
         return commonCodeRepository.search(groupCode, useYn)
@@ -63,6 +69,15 @@ public class CommonCodeService {
     public void deleteCommonCode(Long id) {
         CommonCode commonCode = commonCodeRepository.findById(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "공통코드를 찾을 수 없습니다."));
+
+        String code = commonCode.getCode();
+        if (commonCodeRepository.existsByParentCode(code)
+                || healthLogRepository.existsBySymptomCodeOrTreatmentCode(code, code)
+                || healthLogMedicineRepository.existsByMedicineCode(code)
+                || medicinePurchaseRepository.existsByMedicineCode(code)) {
+            throw new CustomException(ErrorCode.DUPLICATE_RESOURCE, "이미 사용 중이거나 하위 코드가 연결된 공통코드는 삭제할 수 없습니다.");
+        }
+
         commonCodeRepository.delete(commonCode);
     }
 }
