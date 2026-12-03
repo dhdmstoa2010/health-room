@@ -43,9 +43,7 @@ public class ScheduleService {
 
     @Transactional
     public ScheduleDto.Response createSchedule(ScheduleDto.SaveRequest request) {
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new CustomException(ErrorCode.INVALID_INPUT, "종료일은 시작일보다 빠를 수 없습니다.");
-        }
+        validateSchedulePeriod(request);
 
         Schedule schedule = Schedule.builder()
                 .title(request.getTitle())
@@ -62,9 +60,7 @@ public class ScheduleService {
 
     @Transactional
     public ScheduleDto.Response updateSchedule(Long id, ScheduleDto.SaveRequest request) {
-        if (request.getEndDate().isBefore(request.getStartDate())) {
-            throw new CustomException(ErrorCode.INVALID_INPUT, "종료일은 시작일보다 빠를 수 없습니다.");
-        }
+        validateSchedulePeriod(request);
 
         Schedule schedule = scheduleRepository.findById(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "일정을 찾을 수 없습니다."));
@@ -79,6 +75,18 @@ public class ScheduleService {
                 request.getContent()
         );
         return ScheduleDto.Response.from(schedule);
+    }
+
+    private void validateSchedulePeriod(ScheduleDto.SaveRequest request) {
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "종료일은 시작일보다 빠를 수 없습니다.");
+        }
+        if (request.getStartDate().equals(request.getEndDate())
+                && request.getStartTime() != null
+                && request.getEndTime() != null
+                && request.getEndTime().isBefore(request.getStartTime())) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "같은 날짜의 종료시간은 시작시간보다 빠를 수 없습니다.");
+        }
     }
 
     @Transactional

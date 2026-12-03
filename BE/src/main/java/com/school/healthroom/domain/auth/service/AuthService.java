@@ -45,7 +45,7 @@ public class AuthService {
     @Transactional
     public AuthDto.TokenResponse reissue(AuthDto.ReissueRequest request) {
         String refreshToken = request.getRefreshToken();
-        if (!jwtTokenProvider.validateToken(refreshToken)) {
+        if (!jwtTokenProvider.validateRefreshToken(refreshToken)) {
             throw new CustomException(ErrorCode.INVALID_TOKEN);
         }
 

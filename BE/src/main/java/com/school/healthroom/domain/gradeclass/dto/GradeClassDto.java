@@ -29,6 +29,7 @@ public class GradeClassDto {
 
         private String teacherName;
 
+        @Min(value = 0, message = "학생 수는 0 이상이어야 합니다.")
         private Integer studentCount;
     }
 
@@ -46,6 +47,7 @@ public class GradeClassDto {
 
         private String teacherName;
 
+        @Min(value = 0, message = "학생 수는 0 이상이어야 합니다.")
         private Integer studentCount;
     }
 

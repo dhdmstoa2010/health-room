@@ -25,7 +25,7 @@ public interface HospitalTreatmentRepository extends JpaRepository<HospitalTreat
                                    @Param("grade") Integer grade,
                                    @Param("keyword") String keyword);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM HospitalTreatment h WHERE h.visitDate < :cutoffDate")
     int deleteByVisitDateBefore(@Param("cutoffDate") LocalDate cutoffDate);
 }

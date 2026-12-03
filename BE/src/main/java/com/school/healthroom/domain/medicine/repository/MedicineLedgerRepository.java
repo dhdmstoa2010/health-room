@@ -1,7 +1,9 @@
 package com.school.healthroom.domain.medicine.repository;
 
 import com.school.healthroom.domain.medicine.entity.MedicineLedger;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,13 @@ public interface MedicineLedgerRepository extends JpaRepository<MedicineLedger, 
 
     Optional<MedicineLedger> findTopByMedicineCodeOrderByIdDesc(String medicineCode);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<MedicineLedger> findFirstByMedicineCodeOrderByIdDesc(String medicineCode);
+
+    List<MedicineLedger> findByLedgerDateBeforeOrderByIdAsc(LocalDate cutoffDate);
+
+    boolean existsByMedicineCodeAndLedgerDateGreaterThanEqual(String medicineCode, LocalDate cutoffDate);
+
     @Query("SELECT l FROM MedicineLedger l " +
            "WHERE (:startDate IS NULL OR l.ledgerDate >= :startDate) " +
            "AND (:endDate IS NULL OR l.ledgerDate <= :endDate) " +
@@ -23,7 +32,7 @@ public interface MedicineLedgerRepository extends JpaRepository<MedicineLedger, 
                                 @Param("endDate") LocalDate endDate,
                                 @Param("medicineCode") String medicineCode);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM MedicineLedger l WHERE l.ledgerDate < :cutoffDate")
     int deleteByLedgerDateBefore(@Param("cutoffDate") LocalDate cutoffDate);
 }
