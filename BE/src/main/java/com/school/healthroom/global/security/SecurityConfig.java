@@ -48,6 +48,16 @@ public class SecurityConfig {
                             );
                             response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
                         })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            ApiResponse<Void> errorResponse = ApiResponse.error(
+                                    ErrorCode.FORBIDDEN.getCode(),
+                                    ErrorCode.FORBIDDEN.getMessage()
+                            );
+                            response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
+                        })
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/admin/auth/login", "/api/admin/auth/reissue").permitAll()

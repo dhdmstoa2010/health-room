@@ -16,11 +16,17 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.Date;
 
 @Component
 public class JwtTokenProvider {
+
+    private static final String TOKEN_TYPE_CLAIM = "type";
+    private static final String ACCESS_TYPE = "ACCESS";
+    private static final String REFRESH_TYPE = "REFRESH";
 
     @Value("${jwt.secret}")
     private String secret;
@@ -35,16 +41,28 @@ public class JwtTokenProvider {
 
     @PostConstruct
     public void init() {
+        byte[] keyBytes = null;
         try {
-            byte[] keyBytes = Decoders.BASE64.decode(secret);
-            if (keyBytes.length < 32) {
-                this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-            } else {
-                this.secretKey = Keys.hmacShaKeyFor(keyBytes);
+            byte[] decoded = Decoders.BASE64.decode(secret);
+            if (decoded.length >= 32) {
+                keyBytes = decoded;
             }
-        } catch (Exception e) {
-            this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
         }
+
+        if (keyBytes == null) {
+            byte[] raw = secret.getBytes(StandardCharsets.UTF_8);
+            if (raw.length >= 32) {
+                keyBytes = raw;
+            } else {
+                try {
+                    keyBytes = MessageDigest.getInstance("SHA-256").digest(raw);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IllegalStateException("SHA-256 algorithm not available", e);
+                }
+            }
+        }
+        this.secretKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
     public String createAccessToken(String loginId, String name) {
@@ -54,7 +72,7 @@ public class JwtTokenProvider {
         return Jwts.builder()
                 .subject(loginId)
                 .claim("name", name)
-                .claim("type", "ACCESS")
+                .claim(TOKEN_TYPE_CLAIM, ACCESS_TYPE)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)
@@ -67,7 +85,7 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
                 .subject(loginId)
-                .claim("type", "REFRESH")
+                .claim(TOKEN_TYPE_CLAIM, REFRESH_TYPE)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)
@@ -75,14 +93,28 @@ public class JwtTokenProvider {
     }
 
     public boolean validateToken(String token) {
+        return parseClaimsOrNull(token) != null;
+    }
+
+    public boolean validateAccessToken(String token) {
+        Claims claims = parseClaimsOrNull(token);
+        return claims != null && ACCESS_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+    }
+
+    public boolean validateRefreshToken(String token) {
+        Claims claims = parseClaimsOrNull(token);
+        return claims != null && REFRESH_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+    }
+
+    private Claims parseClaimsOrNull(String token) {
         try {
-            Jwts.parser()
+            return Jwts.parser()
                     .verifyWith(secretKey)
                     .build()
-                    .parseSignedClaims(token);
-            return true;
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            return false;
+            return null;
         }
     }
 
