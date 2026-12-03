@@ -12,6 +12,8 @@ public interface CommonCodeRepository extends JpaRepository<CommonCode, Long> {
 
     boolean existsByGroupCodeAndCode(String groupCode, String code);
 
+    boolean existsByParentCode(String parentCode);
+
     Optional<CommonCode> findByGroupCodeAndCode(String groupCode, String code);
 
     @Query("SELECT c FROM CommonCode c " +
