@@ -1,5 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Sidebar } from '@/layout/Sidebar'
+import { useAuthed } from '@/lib/auth'
+import Login from '@/pages/Login'
 import Chronic from '@/pages/students/Chronic'
 import Classes from '@/pages/Classes'
 import Dashboard from '@/pages/Dashboard'
@@ -30,15 +32,22 @@ const ROUTES: Record<string, ComponentType> = {
 const currentPath = () => window.location.hash.replace(/^#\/?/, '').split('/')[0] || 'dashboard'
 
 export default function App() {
+  const authed = useAuthed()
+  return authed ? <AdminShell /> : <Login />
+}
+
+function AdminShell() {
   const [path, setPath] = useState(currentPath)
+  const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
-    const onChange = () => setPath(currentPath())
+    // 페이지를 옮기면 모바일 메뉴를 닫는다
+    const onChange = () => {
+      setPath(currentPath())
+      setMenuOpen(false)
+    }
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
-
-  const [menuOpen, setMenuOpen] = useState(false)
-  useEffect(() => setMenuOpen(false), [path])
 
   const Page = ROUTES[path] ?? Dashboard
 
