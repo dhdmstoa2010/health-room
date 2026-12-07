@@ -32,6 +32,16 @@ export async function fetchCatalog(): Promise<Catalog> {
   return { classes, symptoms, treatments }
 }
 
+export type Student = { number: number; name: string }
+
+/**
+ * 반의 학생 목록(번호·이름).
+ * TODO: 서버 API 가 생기면 request<Student[]>(...) 로 바꾼다. 지금은 1~16번 임시 데이터.
+ */
+export async function fetchStudents(grade: number, classNo: number): Promise<Student[]> {
+  return Array.from({ length: 16 }, (_, i) => ({ number: i + 1, name: `${grade}-${classNo} 학생${i + 1}` }))
+}
+
 const findSymptom = (catalog: Catalog, name: string) => catalog.symptoms.find((s) => s.codeName === name)
 
 /** 화면에 보여줄 증상 이름. '기타'는 선택기가 직접 입력 항목으로 따로 보여준다. */
