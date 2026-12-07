@@ -1,5 +1,5 @@
 import {
-  CalendarDays, ChartColumn, ChartPie, ClipboardList, HeartPulse, Hospital, House,
+  CalendarDays, ChartColumn, ChartPie, ClipboardList, Hospital, House,
   LogOut, Package, Pill, Printer, School, Settings, UserRoundPlus,
 } from 'lucide-react'
 import { logout } from '@/lib/auth'
@@ -20,7 +20,6 @@ export function Sidebar({ path, open = false }: { path: string; open?: boolean }
   return (
   <aside className={`sidebar ${open ? 'open' : ''}`}>
     <div className="brand">
-      <i><HeartPulse size={16} aria-hidden="true" /></i>
       보건실 관리
     </div>
     <a className={`nav-link ${path === 'dashboard' ? 'active' : ''}`} href="#/dashboard">

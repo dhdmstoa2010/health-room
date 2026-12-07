@@ -89,7 +89,6 @@
   flex-direction: column;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 20px; font-size: 16px; font-weight: 700; }
-.brand i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--black); color: var(--white); }
 .nav-bottom { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--gray-300); }
 .nav-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--gray-300); }
 .nav-group h3 { font-size: 11px; font-weight: 500; color: var(--gray-500); padding: 0 12px 6px; }
