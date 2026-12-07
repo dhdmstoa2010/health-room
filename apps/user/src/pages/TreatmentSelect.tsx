@@ -4,9 +4,9 @@ import { OptionPicker } from '@/components/OptionPicker'
 import { Footer, PageTitle, StudentBanner } from '@/components/Shell'
 import { Button } from '@/components/ui/button'
 import { useEnterKey } from '@/components/useEnterKey'
-import { TREATMENTS } from '../lib/api'
 
 export function TreatmentSelect({
+  options,
   student,
   symptom,
   value,
@@ -19,6 +19,7 @@ export function TreatmentSelect({
   onEdit,
   onSubmit,
 }: {
+  options: string[]
   student: { grade: number; classNo: number; number: number; name: string }
   symptom: string
   value: string
@@ -48,7 +49,7 @@ export function TreatmentSelect({
       <OptionPicker
         // 증상이 바뀌면 처치 선택지도 달라지므로 선택기를 새로 만든다
         key={symptom}
-        options={TREATMENTS[symptom] ?? ['휴식', '안정']}
+        options={options}
         etcPlaceholder="처치 내용을 직접 입력해 주세요"
         initial={value}
         onChange={onChange}

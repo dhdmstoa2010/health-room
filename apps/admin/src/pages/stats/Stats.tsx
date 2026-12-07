@@ -2,9 +2,10 @@ import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableC
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useMemo, useState } from 'react'
-import { classLabel, nameMap, useClasses, useCodes, useLogs, useSettings } from '@/lib/data'
+import { classLabel, dateStr, nameMap, useClasses, useCodes, useLocalSettings, useLogs } from '@/lib/data'
 import { academicMonths, currentAcademicYear } from '@/lib/stats'
 import { PageHeader } from '@/components/common/page-header'
+import { LoadState } from '@/components/common/load-state'
 
 function YearPicker({ year, setYear, resetMonth }: { year: number; setYear: (y: number) => void; resetMonth: number }) {
   const base = currentAcademicYear(resetMonth)
@@ -48,13 +49,21 @@ function buildMatrix(rowKeys: { key: string; label: string }[], monthKeys: strin
   return { rows, totals, grand: totals.reduce((a, b) => a + b, 0) }
 }
 
+/** 학년도 12개월의 보건일지 */
+function useYearLogs(months: { key: string }[]) {
+  const [endYear, endMonth] = months[months.length - 1].key.split('-').map(Number)
+  return useLogs(`${months[0].key}-01`, dateStr(new Date(endYear, endMonth, 0)))
+}
+
 export function StatsByClass() {
-  const { items: logs } = useLogs()
-  const { items: classes } = useClasses()
-  const [settings] = useSettings()
+  const classList = useClasses()
+  const classes = classList.items
+  const [settings] = useLocalSettings()
   const [year, setYear] = useState(currentAcademicYear(settings.statsResetMonth))
   const [mode, setMode] = useState<'class' | 'grade'>('class')
   const months = academicMonths(year, settings.statsResetMonth)
+  const logList = useYearLogs(months)
+  const logs = logList.items
 
   const matrix = useMemo(() => {
     const keys = months.map((m) => m.key)
@@ -78,21 +87,28 @@ export function StatsByClass() {
           <option value="grade">학년별</option>
         </NativeSelect>
       </div>
-      <MatrixTable head={mode === 'class' ? '학년반' : '학년'} labels={months.map((m) => m.label)} matrix={matrix} />
+      <LoadState of={[logList, classList]} />
+      {!logList.loading && !logList.error && !classList.loading && !classList.error && <MatrixTable head={mode === 'class' ? '학년반' : '학년'} labels={months.map((m) => m.label)} matrix={matrix} />}
     </>
   )
 }
 
 export function StatsBySymptom() {
-  const { items: logs } = useLogs()
-  const { items: codes } = useCodes()
-  const [settings] = useSettings()
+  const codeList = useCodes()
+  const codes = codeList.items
+  const [settings] = useLocalSettings()
   const [year, setYear] = useState(currentAcademicYear(settings.statsResetMonth))
   const months = academicMonths(year, settings.statsResetMonth)
+  const logList = useYearLogs(months)
+  const logs = logList.items
   const names = nameMap(codes)
 
   const matrix = useMemo(() => {
     const rowKeys = codes.filter((c) => c.group === 'symptom').map((c) => ({ key: c.id, label: c.name }))
+    // 직접 입력(기타)이나 삭제된 코드로 남은 일지도 빠지지 않게 한다
+    for (const id of new Set(logs.map((l) => l.symptomId))) {
+      if (!rowKeys.some((r) => r.key === id)) rowKeys.push({ key: id, label: names[id] ?? id })
+    }
     return buildMatrix(rowKeys, months.map((m) => m.key), logs.map((l) => ({ row: l.symptomId, month: l.date.slice(0, 7) })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logs, codes, year, settings.statsResetMonth, names])
@@ -101,7 +117,8 @@ export function StatsBySymptom() {
     <>
       <PageHeader title="증상분류통계" desc="증상별 월간 방문 건수" />
       <div className="toolbar"><YearPicker year={year} setYear={setYear} resetMonth={settings.statsResetMonth} /></div>
-      <MatrixTable head="증상분류" labels={months.map((m) => m.label)} matrix={matrix} />
+      <LoadState of={[logList, codeList]} />
+      {!logList.loading && !logList.error && !codeList.loading && !codeList.error && <MatrixTable head="증상분류" labels={months.map((m) => m.label)} matrix={matrix} />}
     </>
   )
 }

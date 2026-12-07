@@ -3,19 +3,23 @@ import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/common/search-input'
 import { DatePicker } from '@/components/common/date-picker'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { classLabel, nameMap, today, useCodes, useLogs, useSettings } from '@/lib/data'
+import { classLabel, nameMap, today, useCodes, useLocalSettings, useLogs } from '@/lib/data'
 import { Empty } from '@/components/common/empty'
 import { PageHeader } from '@/components/common/page-header'
+import { LoadState } from '@/components/common/load-state'
 
 const studentKey = (l: { grade: number; classNo: number; studentName: string }) => `${l.grade}-${l.classNo}-${l.studentName}`
 
 export default function LogsPrint() {
-  const { items: logs } = useLogs()
-  const { items: codes } = useCodes()
-  const [settings] = useSettings()
+  const codeList = useCodes()
+  const codes = codeList.items
+  const [settings] = useLocalSettings()
   const names = nameMap(codes)
   const [from, setFrom] = useState(today().slice(0, 8) + '01')
   const [to, setTo] = useState(today())
+  const logList = useLogs(from, to)
+  const logs = logList.items
+  const ready = !logList.loading && !logList.error && !codeList.loading && !codeList.error
 
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
@@ -31,8 +35,8 @@ export default function LogsPrint() {
   }, [])
 
   const inRange = useMemo(
-    () => logs.filter((l) => l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)),
-    [logs, from, to],
+    () => [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)),
+    [logs],
   )
 
   const students = useMemo(() => {
@@ -76,8 +80,10 @@ export default function LogsPrint() {
         <DatePicker value={to} onChange={(v) => setTo(v)} />
         <span className="muted">{rows.length}건 · {pages.length}장</span>
         <span className="spacer" />
-        <Button variant="default" disabled={!rows.length} onClick={() => window.print()}>인쇄</Button>
+        <Button variant="default" disabled={!ready || !rows.length} onClick={() => window.print()}>인쇄</Button>
       </div>
+
+      <LoadState of={[logList, codeList]} />
 
       <Card className="no-print mb-4 gap-0 p-4">
         <div className="toolbar" style={{ marginBottom: 8 }}>
@@ -122,7 +128,7 @@ export default function LogsPrint() {
         )}
       </Card>
 
-      {!pages.length && <Card className="gap-0 p-5"><Empty>출력할 보건일지가 없습니다. 기간과 학생 선택을 확인해 주세요.</Empty></Card>}
+      {ready && !pages.length && <Card className="gap-0 p-5"><Empty>출력할 보건일지가 없습니다. 기간과 학생 선택을 확인해 주세요.</Empty></Card>}
       {pages.map((page, idx) => (
         <div className="sheet" key={idx}>
           <div className="sheet-head">
@@ -149,7 +155,7 @@ export default function LogsPrint() {
                     <td>{l && classLabel(l.grade, l.classNo)}</td>
                     <td>{l?.studentName}</td>
                     <td>{l && names[l.symptomId]}</td>
-                    <td>{l && [l.treatment, ...l.medicines.map((m) => `${names[m.medicineId] ?? '?'} ${m.qty}`)].filter(Boolean).join(' / ')}</td>
+                    <td>{l && [l.treatment, ...l.medicines.map((m) => `${names[m.medicineId] ?? m.name} ${m.qty}`)].filter(Boolean).join(' / ')}</td>
                   </tr>
                 )
               })}

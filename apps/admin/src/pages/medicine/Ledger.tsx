@@ -3,35 +3,48 @@ import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Badge } from '@/components/ui/badge'
 import { DatePicker } from '@/components/common/date-picker'
-import { useMemo, useState } from 'react'
-import { today, useCodes, useLogs, usePurchases } from '@/lib/data'
-import { ledgerFor, stockOf } from '@/lib/stats'
+import { useState } from 'react'
+import { today, useCodes, useLedger } from '@/lib/data'
+import { ledgerFor, signedQty, stockOf } from '@/lib/stats'
 import { Empty } from '@/components/common/empty'
 import { PageHeader } from '@/components/common/page-header'
+import { LoadState } from '@/components/common/load-state'
 
 export default function Ledger() {
-  const { items: codes } = useCodes()
-  const { items: logs } = useLogs()
-  const { items: purchases } = usePurchases()
+  const codeList = useCodes()
+  const ledgerList = useLedger()
+  const codes = codeList.items
+  const ledger = ledgerList.items
   const medicines = codes.filter((c) => c.group === 'medicine')
-  const [medicineId, setMedicineId] = useState(medicines[0]?.id ?? '')
+  const [picked, setMedicineId] = useState('')
+  const medicineId = picked || (medicines[0]?.id ?? '')
   const [from, setFrom] = useState(today().slice(0, 4) + '-01-01')
   const [to, setTo] = useState(today())
 
-  const rows = useMemo(() => {
-    const all = ledgerFor(medicineId, logs, purchases)
-    const sign = (e: (typeof all)[number]) => (e.kind === '입고' ? e.qty : -e.qty)
-    const opening = all.filter((e) => e.date < from).reduce((s, e) => s + sign(e), 0)
+  const buildRows = () => {
+    const all = ledgerFor(medicineId, ledger)
+    const opening = all.filter((e) => e.date < from).reduce((s, e) => s + signedQty(e), 0)
     const inRange: ((typeof all)[number] & { balance: number })[] = []
     for (const e of all) {
       if (e.date < from || e.date > to) continue
-      inRange.push({ ...e, balance: (inRange.at(-1)?.balance ?? opening) + sign(e) })
+      inRange.push({ ...e, balance: (inRange.at(-1)?.balance ?? opening) + signedQty(e) })
     }
     return { opening, inRange }
-  }, [medicineId, logs, purchases, from, to])
+  }
+  const rows = buildRows()
 
   const totalIn = rows.inRange.filter((e) => e.kind === '입고').reduce((s, e) => s + e.qty, 0)
   const totalOut = rows.inRange.filter((e) => e.kind === '출고').reduce((s, e) => s + e.qty, 0)
+
+  const sources = [codeList, ledgerList]
+  if (sources.some((r) => r.loading || r.error)) {
+    return (
+      <>
+        <PageHeader title="약품수불부" desc="약품별 입고·출고 내역" />
+        <LoadState of={sources} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -71,7 +84,7 @@ export default function Ledger() {
         <Card className="gap-0 p-5">
           <h2>현재 재고</h2>
           {medicines.map((m) => {
-            const s = stockOf(m.id, logs, purchases)
+            const s = stockOf(m.id, ledger)
             return (
               <div className="bar-row" key={m.id} style={{ gridTemplateColumns: '1fr auto' }}>
                 <span>{m.name}</span>
