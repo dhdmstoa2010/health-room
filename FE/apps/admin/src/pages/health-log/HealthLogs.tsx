@@ -8,14 +8,16 @@ import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/common/date-picker'
 import { useMemo, useState } from 'react'
 import {
-  classLabel, nameMap, today, uid, useClasses, useCodes, useLogs, type HealthLog,
+  ETC_SYMPTOM, changeLogDate, classLabel, nameMap, today, useClasses, useCodes, useLogs, type HealthLog,
 } from '@/lib/data'
+import { errorMessage } from '@/lib/api'
 import { BarList } from '@/components/common/bar-list'
 import { ClassSelect } from '@/components/common/class-select'
 import { Empty } from '@/components/common/empty'
 import { Field } from '@/components/common/field'
 import { Modal } from '@/components/common/modal'
 import { PageHeader } from '@/components/common/page-header'
+import { LoadState } from '@/components/common/load-state'
 import { countBy } from '@/lib/stats'
 import { symptomColors } from '@/lib/palette'
 import { useConfirm } from '@/components/common/confirm'
@@ -29,21 +31,23 @@ function SymptomBadge({ name, color }: { name?: string; color?: string }) {
 const monthStart = () => today().slice(0, 8) + '01'
 
 const blank = (): HealthLog => ({
-  id: uid(), date: today(), time: new Date().toTimeString().slice(0, 5), grade: 0, classNo: 0,
-  studentName: '', symptomId: '', treatment: '', medicines: [], note: '',
+  id: '', date: today(), time: new Date().toTimeString().slice(0, 5), grade: 0, classNo: 0, number: 0,
+  studentName: '', symptomId: '', symptomDetail: '', treatment: '', medicines: [], note: '', treatmentCode: null, gender: null,
 })
 
 export default function HealthLogs() {
-  const logs = useLogs()
-  const { items: codes } = useCodes()
+  const codeList = useCodes()
+  const codes = codeList.items
   const symColors = useMemo(() => symptomColors(codes), [codes])
-  const { items: classes } = useClasses()
+  const classList = useClasses()
+  const classes = classList.items
   const names = nameMap(codes)
   const symptoms = codes.filter((c) => c.group === 'symptom' && c.active)
   const medicines = codes.filter((c) => c.group === 'medicine' && c.active)
 
   const [from, setFrom] = useState(monthStart())
   const [to, setTo] = useState(today())
+  const logs = useLogs(from, to)
   const [keyword, setKeyword] = useState('')
   const [editing, setEditing] = useState<HealthLog | null>(null)
   const [isNew, setIsNew] = useState(false)
@@ -52,36 +56,38 @@ export default function HealthLogs() {
   const rows = useMemo(
     () =>
       logs.items
-        .filter((l) => l.date >= from && l.date <= to)
-        .filter((l) => !keyword || l.studentName.includes(keyword) || l.treatment.includes(keyword))
+        .filter((l) => !keyword || [l.studentName, l.treatment, l.symptomDetail].some((v) => v.includes(keyword)))
         .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)),
-    [logs.items, from, to, keyword],
+    [logs.items, keyword],
   )
 
   // 약품 수불 / 증상 분류 통계 (조회된 보건일지 기준)
-  const [statTick, setStatTick] = useState(0)
   const stats = useMemo(() => {
-    void statTick
     const symptom = Object.entries(countBy(rows, (r) => names[r.symptomId] ?? '미분류'))
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value)
     const used: Record<string, number> = {}
-    for (const r of rows) for (const m of r.medicines) used[m.medicineId] = (used[m.medicineId] ?? 0) + m.qty
-    const medicine = Object.entries(used).map(([id, value]) => ({ label: names[id] ?? id, value })).sort((a, b) => b.value - a.value)
+    for (const r of rows) for (const m of r.medicines) {
+      const label = names[m.medicineId] ?? m.name
+      used[label] = (used[label] ?? 0) + m.qty
+    }
+    const medicine = Object.entries(used).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)
     return { symptom, medicine }
-  }, [rows, names, statTick])
+  }, [rows, names])
 
   const openNew = () => { setEditing(blank()); setIsNew(true) }
   const openEdit = (l: HealthLog) => { setEditing(structuredClone(l)); setIsNew(false) }
 
-  const submit = () => {
+  const submit = async () => {
     if (!editing) return
-    if (!editing.grade || !editing.studentName.trim() || !editing.symptomId) {
-      alert('학년반, 학생 이름, 증상분류는 필수입니다.')
+    if (!editing.grade || !(editing.number > 0) || !editing.studentName.trim() || !editing.symptomId) {
+      alert('학년반, 번호, 학생 이름, 증상분류는 필수입니다.')
       return
     }
-    logs.save({ ...editing, studentName: editing.studentName.trim(), medicines: editing.medicines.filter((m) => m.medicineId && m.qty > 0) })
-    setEditing(null)
+    const meds = editing.medicines
+      .filter((m) => m.medicineId && m.qty > 0)
+      .map((m) => ({ ...m, name: names[m.medicineId] ?? m.name }))
+    if (await logs.save({ ...editing, studentName: editing.studentName.trim(), medicines: meds })) setEditing(null)
   }
 
   const patch = (p: Partial<HealthLog>) => setEditing((e) => (e ? { ...e, ...p } : e))
@@ -95,6 +101,8 @@ export default function HealthLogs() {
         desc="방문 학생의 증상·처치 내역 관리"
         actions={<Button variant="default" onClick={openNew}>+ 보건일지 등록</Button>}
       />
+
+      <LoadState of={[logs, codeList, classList]} />
 
       <div className="grid side">
         <Card className="gap-0 p-5">
@@ -118,23 +126,26 @@ export default function HealthLogs() {
                     <TableCell>{l.time}</TableCell>
                     <TableCell>{classLabel(l.grade, l.classNo)}</TableCell>
                     <TableCell>{l.studentName}</TableCell>
-                    <TableCell><SymptomBadge name={names[l.symptomId]} color={symColors[names[l.symptomId]]} /></TableCell>
+                    <TableCell>
+                      <SymptomBadge name={names[l.symptomId] ?? l.symptomId} color={symColors[names[l.symptomId]]} />
+                      {l.symptomDetail && <div className="muted">{l.symptomDetail}</div>}
+                    </TableCell>
                     <TableCell>
                       {l.treatment}
                       {l.medicines.length > 0 && (
-                        <div className="muted">{l.medicines.map((m) => `${names[m.medicineId] ?? '?'} ${m.qty}`).join(', ')}</div>
+                        <div className="muted">{l.medicines.map((m) => `${names[m.medicineId] ?? m.name} ${m.qty}`).join(', ')}</div>
                       )}
                     </TableCell>
                     <TableCell className="actions">
                       <Button variant="outline" size="sm" onClick={() => openEdit(l)}>수정</Button>
                       <Button variant="outline" size="sm" onClick={() => setMoving({ log: l, date: l.date })}>일자변경</Button>
-                      <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`보건일지: ${l.date} ${classLabel(l.grade, l.classNo)} ${l.studentName}`, () => logs.remove(l.id))}>삭제</Button>
+                      <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`보건일지: ${l.date} ${classLabel(l.grade, l.classNo)} ${l.studentName}`, () => logs.remove(l))}>삭제</Button>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            {!rows.length && <Empty>조회된 보건일지가 없습니다.</Empty>}
+            {!logs.loading && !logs.error && !rows.length && <Empty>조회된 보건일지가 없습니다.</Empty>}
           </div>
         </Card>
 
@@ -146,7 +157,7 @@ export default function HealthLogs() {
           <Card className="gap-0 p-5">
             <h2>약품 사용(출고)</h2>
             <BarList items={stats.medicine} />
-            <Button variant="outline" size="sm" style={{ marginTop: 12 }} onClick={() => setStatTick((t) => t + 1)}>통계 재계산</Button>
+            <Button variant="outline" size="sm" style={{ marginTop: 12 }} onClick={() => void logs.reload()}>통계 재계산</Button>
           </Card>
         </div>
       </div>
@@ -161,16 +172,23 @@ export default function HealthLogs() {
             <Field label="학년반">
               <ClassSelect classes={classes} grade={editing.grade} classNo={editing.classNo} onChange={(g, c) => patch({ grade: g, classNo: c })} />
             </Field>
+            <Field label="번호"><input type="number" min={1} className="input" value={editing.number || ''} onChange={(e) => patch({ number: Number(e.target.value) })} /></Field>
             <Field label="학생 이름"><Input value={editing.studentName} onChange={(e) => patch({ studentName: e.target.value })} /></Field>
           </div>
           <Field label="증상분류">
             <NativeSelect value={editing.symptomId} onChange={(e) => patch({ symptomId: e.target.value })}>
               <option value="">선택</option>
               {symptoms.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {/* 키오스크 직접 입력, 또는 사용안함으로 바뀐 기존 증상 */}
+              {!symptoms.some((s) => s.id === ETC_SYMPTOM) && <option value={ETC_SYMPTOM}>기타</option>}
+              {editing.symptomId && editing.symptomId !== ETC_SYMPTOM && !symptoms.some((s) => s.id === editing.symptomId) && (
+                <option value={editing.symptomId}>{names[editing.symptomId] ?? editing.symptomId}</option>
+              )}
             </NativeSelect>
           </Field>
+          <Field label="증상 상세"><Input maxLength={255} value={editing.symptomDetail} onChange={(e) => patch({ symptomDetail: e.target.value })} /></Field>
           <Field label="처치 내용">
-            <Textarea value={editing.treatment} onChange={(e) => patch({ treatment: e.target.value })} />
+            <Textarea maxLength={255} value={editing.treatment} onChange={(e) => patch({ treatment: e.target.value })} />
           </Field>
           <Field label="처치 약품">
             {editing.medicines.map((m, i) => (
@@ -178,12 +196,13 @@ export default function HealthLogs() {
                 <NativeSelect value={m.medicineId} onChange={(e) => patch({ medicines: editing.medicines.map((x, j) => (j === i ? { ...x, medicineId: e.target.value } : x)) })}>
                   <option value="">약품 선택</option>
                   {medicines.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {m.medicineId && !medicines.some((c) => c.id === m.medicineId) && <option value={m.medicineId}>{names[m.medicineId] ?? m.name}</option>}
                 </NativeSelect>
                 <input type="number" min={1} className="input" value={m.qty} onChange={(e) => patch({ medicines: editing.medicines.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)) })} />
                 <Button variant="outline" type="button" size="sm" style={{ flex: '0 0 auto' }} onClick={() => patch({ medicines: editing.medicines.filter((_, j) => j !== i) })}>삭제</Button>
               </div>
             ))}
-            <div><Button variant="outline" type="button" size="sm" onClick={() => patch({ medicines: [...editing.medicines, { medicineId: '', qty: 1 }] })}>+ 약품 추가</Button></div>
+            <div><Button variant="outline" type="button" size="sm" onClick={() => patch({ medicines: [...editing.medicines, { medicineId: '', qty: 1, name: '' }] })}>+ 약품 추가</Button></div>
           </Field>
           <Field label="비고"><Input value={editing.note} onChange={(e) => patch({ note: e.target.value })} /></Field>
         </Modal>
@@ -194,10 +213,15 @@ export default function HealthLogs() {
           title="보건일지 일자변경"
           onClose={() => setMoving(null)}
           submitLabel="변경"
-          onSubmit={() => {
+          onSubmit={async () => {
             if (!moving.date) return
-            logs.save({ ...moving.log, date: moving.date })
-            setMoving(null)
+            try {
+              await changeLogDate(moving.log.id, moving.date)
+              setMoving(null)
+            } catch (e) {
+              alert(errorMessage(e))
+            }
+            await logs.reload()
           }}
         >
           <p className="muted" style={{ marginBottom: 12 }}>{moving.log.studentName} · {names[moving.log.symptomId]} · 현재 {moving.log.date}</p>

@@ -2,12 +2,13 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useMemo, useState } from 'react'
-import { dateStr, nameMap, today, useChronic, useCodes, useLogs, usePurchases, useSchedules } from '@/lib/data'
+import { dateStr, nameMap, today, useChronic, useCodes, useLedger, useLogs, useSchedules } from '@/lib/data'
 import { countBy, stockOf } from '@/lib/stats'
 import { symptomColors } from '@/lib/palette'
 import { BarList } from '@/components/common/bar-list'
 import { Empty } from '@/components/common/empty'
 import { PageHeader } from '@/components/common/page-header'
+import { LoadState } from '@/components/common/load-state'
 
 const RANGES = [7, 14, 30] as const
 
@@ -70,11 +71,18 @@ function DailyChart({ days }: { days: { date: string; count: number }[] }) {
 }
 
 export default function Dashboard() {
-  const { items: logs } = useLogs()
-  const { items: codes } = useCodes()
-  const { items: purchases } = usePurchases()
-  const { items: schedules } = useSchedules()
+  // 그래프(최대 30일)와 이번 달 통계에 필요한 기간만 읽는다
+  const monthAgo = new Date()
+  monthAgo.setDate(monthAgo.getDate() - 29)
+  const since = [dateStr(monthAgo), `${today().slice(0, 7)}-01`].sort()[0]
+  const logList = useLogs(since, today())
+  const codeList = useCodes()
+  const ledgerList = useLedger()
+  const scheduleList = useSchedules()
   const chronic = useChronic()
+  const logs = logList.items
+  const codes = codeList.items
+  const schedules = scheduleList.items
   const names = nameMap(codes)
   const [range, setRange] = useState<(typeof RANGES)[number]>(14)
 
@@ -103,8 +111,19 @@ export default function Dashboard() {
     .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 5)
   const grades = Object.entries(countBy(monthLogs, (l) => `${l.grade}학년`))
     .map(([label, value]) => ({ label, value })).sort((a, b) => a.label.localeCompare(b.label))
-  const low = codes.filter((c) => c.group === 'medicine' && c.active).map((c) => ({ ...c, stock: stockOf(c.id, logs, purchases) })).filter((c) => c.stock <= 5)
-  const upcoming = schedules.filter((s) => s.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+  const low = codes.filter((c) => c.group === 'medicine' && c.active).map((c) => ({ ...c, stock: stockOf(c.id, ledgerList.items) })).filter((c) => c.stock <= 5)
+  const upcoming = schedules.filter((s) => s.endDate >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+
+  // 읽기 전이거나 실패했을 때 0건으로 보이지 않게 한다
+  const sources = [logList, codeList, ledgerList, scheduleList, chronic]
+  if (sources.some((r) => r.loading || r.error)) {
+    return (
+      <>
+        <PageHeader title="대시보드" desc={t} />
+        <LoadState of={sources} />
+      </>
+    )
+  }
 
   return (
     <>

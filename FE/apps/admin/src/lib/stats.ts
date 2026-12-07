@@ -1,4 +1,4 @@
-import type { HealthLog, MedUse, Purchase } from '@/lib/data'
+import type { LedgerRow } from '@/lib/data'
 
 /** 통계 초기화 시점(월)부터 시작하는 12개월 (학년도 기준) */
 export function academicMonths(year: number, resetMonth: number) {
@@ -21,26 +21,13 @@ export function countBy<T>(rows: T[], keyOf: (r: T) => string): Record<string, n
   return out
 }
 
-export type LedgerEntry = {
-  date: string
-  kind: '입고' | '출고'
-  qty: number
-  note: string
+/** 약품 하나의 입출고 내역 (일자순, 같은 날은 기록된 순서) */
+export function ledgerFor(medicineId: string, ledger: LedgerRow[]): LedgerRow[] {
+  return ledger.filter((e) => e.medicineId === medicineId).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
 }
 
-/** 약품 하나의 입출고 내역 (일자순, 같은 날은 입고 먼저) */
-export function ledgerFor(medicineId: string, logs: HealthLog[], purchases: Purchase[]): LedgerEntry[] {
-  const entries: LedgerEntry[] = []
-  for (const p of purchases) {
-    if (p.medicineId === medicineId) entries.push({ date: p.date, kind: '입고', qty: p.qty, note: p.note || '구입' })
-  }
-  for (const l of logs) {
-    const used = l.medicines.find((m: MedUse) => m.medicineId === medicineId)
-    if (used) entries.push({ date: l.date, kind: '출고', qty: used.qty, note: `${l.studentName} 처치` })
-  }
-  return entries.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? 0 : a.kind === '입고' ? -1 : 1))
-}
+export const signedQty = (e: LedgerRow) => (e.kind === '입고' ? e.qty : -e.qty)
 
-export function stockOf(medicineId: string, logs: HealthLog[], purchases: Purchase[]): number {
-  return ledgerFor(medicineId, logs, purchases).reduce((s, e) => s + (e.kind === '입고' ? e.qty : -e.qty), 0)
+export function stockOf(medicineId: string, ledger: LedgerRow[]): number {
+  return ledgerFor(medicineId, ledger).reduce((s, e) => s + signedQty(e), 0)
 }
