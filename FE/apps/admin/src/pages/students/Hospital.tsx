@@ -70,7 +70,7 @@ export default function Hospital() {
             <Field label="이송 방법">
               <NativeSelect value={editing.transport} onChange={(e) => patch({ transport: e.target.value })}>
                 {/* 서버에는 자유 입력으로 저장되어 목록에 없는 값이 있을 수 있다 */}
-                {[...new Set(['119', '보호자', '교직원 동행', '기타', editing.transport])].map((t) => <option key={t} value={t}>{t || '선택 안 함'}</option>)}
+                {[...new Set(['119', '보호자', '교직원 동행', '직접 방문', '기타', editing.transport])].map((t) => <option key={t} value={t}>{t || '선택 안 함'}</option>)}
               </NativeSelect>
             </Field>
           </div>
