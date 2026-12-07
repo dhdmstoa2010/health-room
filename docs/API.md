@@ -1,5 +1,7 @@
 # 보건실 관리 시스템 API 명세서 (v0.1 초안)
 
+> ⚠️ 이 문서는 프론트 초안입니다. 실제 백엔드와 경로·필드가 다르므로 연동 기준은 [BACKEND_API.md](./BACKEND_API.md)를 보세요.
+
 프론트엔드 `apps/user`(학생 접수 키오스크)와 `apps/admin`(보건교사 어드민)이 현재 사용하는 데이터와 화면 동작을 기준으로 정리했습니다.
 지금은 어드민이 `localStorage`, 키오스크가 목업 함수(`apps/user/src/lib/api.ts`)를 쓰고 있어서, 아래 API가 붙으면 그대로 교체됩니다.
 
@@ -15,7 +17,7 @@
 | 형식 | JSON (`Content-Type: application/json`), 필드명 camelCase |
 | 날짜 / 시간 | 날짜 `YYYY-MM-DD`, 시간 `HH:mm` (24시간). 서버 기준 시간대 `Asia/Seoul` |
 | ID | 문자열. 서버가 생성 (프론트는 신규 등록 시 id를 보내지 않음) |
-| 인증 | **[제안]** 어드민: 로그인 후 토큰 (프론트에 로그인 화면 아직 없음, 권한 `ADMIN`) / 키오스크: 고정 키오스크 토큰. 합의 필요 |
+| 인증 | 어드민: 비밀번호 로그인 후 `Bearer` 토큰 (아래 "어드민 로그인") / 키오스크: 고정 키오스크 토큰 (아래 "키오스크 인증") |
 | 삭제 | 응답 `204 No Content` |
 
 ### 어드민 로그인 (비밀번호 전용) **[확정]**
@@ -35,6 +37,13 @@
 - 프론트 환경변수: `VITE_API_URL`(예: `https://host/api/v1`). 미설정 시 개발 모드(`npm run dev`)에서만 목업 로그인(`VITE_ADMIN_PASSWORD`, 기본값 `admin1234`)이 동작하고, 운영 빌드에서는 로그인이 막힙니다.
 - 키오스크 인증은 별도 합의 항목입니다(9장).
 
+### 키오스크 인증 **[확정]**
+
+학생용 키오스크는 로그인 화면이 없으므로, 키오스크 앱에 발급된 고정 토큰을 환경변수(`VITE_KIOSK_TOKEN`)로 넣고 모든 요청에 `Authorization: Bearer {kioskToken}` 헤더를 붙입니다.
+- 키오스크 토큰으로 호출 가능한 API는 `GET /classes`, `GET /students`, `GET /codes`, `POST /visits` 뿐입니다. 그 외(어드민 API)는 `403`.
+- 어드민 토큰(로그인으로 발급)과 구분되는 별도 권한이며, 서버에서 토큰 재발급/폐기를 할 수 있어야 합니다.
+- 토큰이 없거나 틀리면 `401`.
+
 ### 에러 응답
 
 ```json
@@ -51,7 +60,7 @@
 ### 목록 조회 공통
 
 - 기간 조회는 `from`, `to` (양 끝 포함, `YYYY-MM-DD`).
-- 현재 프론트는 전체를 받아 클라이언트에서 필터·정렬합니다. 데이터가 많아질 것을 대비해 `page`(0부터), `size`(기본 50, 최대 1000)를 **[제안]**하되, 일괄출력·통계처럼 전체가 필요한 곳은 `size=1000` 이상 혹은 전용 집계 API를 씁니다. 페이징 응답은 `{ "items": [...], "total": 123, "page": 0, "size": 50 }`, 그 외 단순 목록은 `{ "items": [...] }`로 통일합니다.
+- 현재 프론트는 전체를 받아 클라이언트에서 필터·정렬합니다. 데이터가 많아질 것을 대비해 **목록 API는 `page`(0부터), `size`(기본 50, 최대 1000) 페이징을 지원합니다 [확정].** 일괄출력·통계처럼 전체가 필요한 곳은 `size=1000` 이상 혹은 전용 집계 API를 씁니다. 페이징 응답은 `{ "items": [...], "total": 123, "page": 0, "size": 50 }`, 그 외 단순 목록은 `{ "items": [...] }`로 통일합니다.
 
 ---
 
@@ -59,9 +68,9 @@
 
 ```ts
 Code        { id, group: 'symptom' | 'medicine', name, active: boolean, treatments?: string[] }
-            // treatments: group=symptom일 때 키오스크에 보여줄 추천 처치 [제안]
+            // treatments: group=symptom일 때 키오스크에 보여줄 추천 처치 (서버에서 내려줌) [확정]
 ClassInfo   { id, grade: number, classNo: number, teacher: string, studentCount?: number }
-            // studentCount: 키오스크 번호 버튼 개수(현재 하드코딩 16) [제안]
+            // studentCount: 키오스크 번호 버튼 개수 (서버에서 내려줌, 프론트 하드코딩 16 제거) [확정]
 Student     { id, grade, classNo, number, name }
 MedUse      { medicineId, qty }
 HealthLog   { id, date, time, grade, classNo, number?: number, studentName,
@@ -74,7 +83,7 @@ Schedule    { id, date, time, category: '행사' | '검진' | '교육' | '기타
 Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears }
 ```
 
-초기 데이터(시드) 기본값: 학년 1~3 × 반 1~4 학급, 증상 코드(두통, 복통, 감기, 외상, 찰과상, 생리통, 어지러움), 약품 코드(타이레놀, 소화제, 밴드, 소독약, 파스), 설정은 아래 `5.2`의 기본값.
+초기 데이터(시드) 기본값: 학년 1~3 × 반 1~4 학급, 증상 코드(두통, 복통, 감기, 외상, 찰과상, 생리통, 어지러움, **기타**), 약품 코드(타이레놀, 소화제, 밴드, 소독약, 파스), 설정은 아래 `5.2`의 기본값.
 
 ---
 
@@ -84,7 +93,7 @@ Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears
 
 ### 2.1 학급 목록
 `GET /classes` — 학년/반 버튼 구성용 (현재 학년 1~3, 반 1~4 하드코딩). 응답은 5.1과 동일.
-- **[제안]** 번호 버튼 개수(현재 `MAX_NUMBER = 16` 하드코딩)를 `studentCount`로 내려주기.
+- 번호 버튼 개수는 서버가 `studentCount`로 내려줍니다 [확정]. 프론트의 `MAX_NUMBER = 16` 하드코딩은 제거합니다.
 
 ### 2.2 학생 이름 조회 **[확정]**
 `GET /students?grade=1&classNo=2&number=5`
@@ -101,28 +110,39 @@ Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears
 ### 2.3 증상 목록 + 추천 처치
 `GET /codes?group=symptom&active=true`
 
-현재 증상 7종과 증상별 추천 처치(`TREATMENTS`)가 프론트에 하드코딩되어 있고 `TODO: 서버 코드 API 연동` 주석이 있습니다. 어드민 공통코드와 같은 소스를 쓰기 위해 **[제안]** 증상 코드에 `treatments` 배열을 포함해 주세요.
+현재 증상 7종과 증상별 추천 처치(`TREATMENTS`)가 프론트에 하드코딩되어 있고 `TODO: 서버 코드 API 연동` 주석이 있습니다. 어드민 공통코드와 같은 소스를 쓰기 위해 **증상 코드에 `treatments` 배열을 포함해 서버에서 내려줍니다 [확정]**.
 
 ```json
 { "items": [
   { "id": "sym-두통", "group": "symptom", "name": "두통", "active": true, "treatments": ["휴식", "약 복용", "냉찜질"] }
 ] }
 ```
-키오스크는 목록 끝에 "기타(직접 입력)" 선택지를 프론트에서 붙이고, 처치에도 직접 입력이 가능합니다.
+화면에는 `name`을 보여주고 접수 시에는 `id`를 보냅니다. 목록에 `기타` 코드가 포함되어 있으며(2.4), 이를 고르면 증상 직접 입력창이, 처치에도 직접 입력이 가능합니다. 추천 처치(`treatments`)가 없는 증상은 프론트 기본값(`휴식`, `안정`)을 씁니다.
 
-### 2.4 접수 (방문 등록) **[확정 + 보완 제안]**
+### 2.4 접수 (방문 등록) **[확정]**
 `POST /visits`
 
+증상은 **코드 ID(`symptomId`)로 보냅니다.** (2.3에서 받은 증상 코드의 `id`)
+
 ```json
-// 현재 프론트가 보내는 형태
-{ "grade": 1, "classNo": 2, "number": 5, "symptom": "두통", "treatment": "약 복용" }
+{ "grade": 1, "classNo": 2, "number": 5, "symptomId": "sym-두통", "treatment": "약 복용" }
 ```
+"기타"를 고른 경우 (직접 입력한 증상 내용은 `symptomText`로 함께 전송):
+```json
+{ "grade": 1, "classNo": 2, "number": 5, "symptomId": "sym-기타", "symptomText": "손가락이 저려요", "treatment": "휴식" }
+```
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `grade`, `classNo`, `number` | O | 1 이상 정수 |
+| `symptomId` | O | 활성 상태의 증상 코드(`group=symptom`) ID. 없거나 비활성/존재하지 않으면 `400` |
+| `symptomText` | 기타일 때만 | "기타(직접 입력)" 증상의 내용. 서버는 보건일지 `note`에 `증상: {symptomText}`로 보관 |
+| `treatment` | O | 선택한 추천 처치 또는 직접 입력한 문자열 (빈 값 불가) |
+
 - **이름은 보내지 않습니다.** 서버가 학년/반/번호로 학생을 찾아 이름을 매핑합니다.
-- 서버가 현재 일시(`date`, `time`)를 채워 **보건일지(HealthLog)를 생성**합니다 (`source=KIOSK`, `medicines=[]`, `note=""`). 어드민 보건일지 화면에 바로 나타납니다.
+- 서버가 현재 일시(`date`, `time`)를 채워 **보건일지(HealthLog)를 생성**합니다 (`source=KIOSK`, `medicines=[]`). 어드민 보건일지 화면에 바로 나타납니다.
 - 학생이 없으면 `404`.
-- **[제안·합의 필요] 증상 값**: 어드민은 증상을 코드 `symptomId`로 관리하고 통계도 코드 기준인데, 키오스크는 이름 문자열이며 "기타"는 자유 입력입니다. 아래 둘 중 하나로 정해 주세요. (제 추천: A)
-  - **A.** 요청을 `{ symptomId?, symptomText? }`로 바꿉니다. 목록에서 고르면 `symptomId`, 직접 입력이면 `symptomText`. 서버는 `symptomText`가 기존 활성 증상 이름과 같으면 그 코드로 매핑하고, 아니면 "기타" 코드로 저장하되 원문을 `note`에 보관.
-  - **B.** 지금처럼 `symptom`(이름)만 받고 서버가 이름으로 코드를 매핑. 매핑 실패 시 처리 규칙 필요.
+- **"기타" 코드**: 직접 입력 증상을 코드 ID로 보내기 위해 증상 코드에 `기타`가 있어야 합니다. 시드에 포함하고(`sym-기타`), 키오스크는 증상 목록(2.3) 끝에 나오는 "기타" 항목을 고르면 입력창을 띄웁니다. 어드민 통계에서는 `기타`로 집계됩니다.
 
 ```json
 // 201
@@ -280,7 +300,7 @@ Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears
 `POST /health-logs/purge-expired?dryRun=true|false`
 
 기준일 = (오늘 − `retentionYears`년), **`date < 기준일`** 인 보건일지가 대상.
-프론트는 삭제 전 확인창에 건수를 보여주므로, `dryRun=true`로 건수만 먼저 받고 확인 후 `dryRun=false`로 실제 삭제합니다 [제안].
+프론트는 삭제 전 확인창에 건수를 보여주므로, `dryRun=true`로 건수만 먼저 받고 확인 후 `dryRun=false`로 실제 삭제합니다 [확정].
 ```json
 { "cutoffDate": "2021-11-05", "count": 12, "deleted": false }
 ```
@@ -352,6 +372,7 @@ Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears
 | 학급 | `GET/POST /classes`, `PUT/DELETE /classes/{id}`, `POST /classes/bulk` | 학년반등록, 키오스크, 통계 |
 | 학생 | `GET /students?grade&classNo&number` | 키오스크 |
 | 접수 | `POST /visits` | 키오스크 |
+| 인증 | `POST /auth/login` | 어드민 로그인 |
 | 보건일지 | `GET/POST /health-logs`, `GET/PUT/DELETE /health-logs/{id}`, `PATCH /health-logs/{id}/date`, `GET /health-logs/summary`, `POST /health-logs/purge-expired` | 보건일지, 일괄출력, 환경설정 |
 | 병원치료 | `GET/POST /hospital-cares`, `PUT/DELETE /hospital-cares/{id}` | 병원치료등록 |
 | 요양호자 | `GET/POST /chronic-students`, `PUT/DELETE /chronic-students/{id}` | 요양호자등록 |
@@ -365,10 +386,10 @@ Settings    { dailyRows, approvalLine: string[], statsResetMonth, retentionYears
 
 ## 9. 백엔드와 합의가 필요한 항목
 
-1. **인증/권한**: 어드민 로그인 방식, 키오스크 인증 방식 (현재 프론트에 로그인 없음).
+1. **인증/권한**: 어드민은 비밀번호 전용 로그인(`POST /auth/login`, 0장)으로 프론트 구현 완료 — 서버 구현과 비밀번호 보관/변경 방식(환경변수 vs 설정 화면), 실패 횟수 제한 정책 필요. 키오스크는 고정 토큰 방식으로 결정(위 "키오스크 인증") — 서버에서 토큰 발급/폐기 방법 필요.
 2. **학생 명단**: 키오스크가 `GET /students`로 이름을 조회하는데, 어드민에 학생 명단을 등록·업로드하는 화면이 없습니다. 명단은 어떻게 채울지(엑셀 일괄 등록 API 추가 / 외부 NEIS 연동 등) 정해야 합니다. 어드민 일지는 이름을 직접 입력받아 `studentId`로 연결되어 있지 않습니다.
-3. **키오스크 증상 값**: 2.4의 A/B 안 중 선택 (코드 ID vs 이름 문자열, "기타" 자유입력 처리).
-4. **증상별 추천 처치**를 코드에 저장할지(제안: `treatments` 배열), 별도 테이블로 둘지.
-5. **번호 버튼 개수**(현재 16 고정)를 `ClassInfo.studentCount`로 내려줄지, 명단 기준으로 계산할지.
+3. ~~키오스크 증상 값~~ → **결정됨**: 증상은 코드 ID로 전송, "기타"는 `sym-기타` + `symptomText` (2.4).
+4. ~~증상별 추천 처치~~ → **결정됨**: 서버에서 받아옴(`treatments`). 어드민 공통코드 화면에서 추천 처치를 편집하는 UI는 아직 없음.
+5. ~~번호 버튼 개수~~ → **결정됨**: 서버가 `studentCount`로 내려줌.
 6. 목록 API의 **페이징 도입 시점** — 지금 프론트는 전체 조회 후 클라이언트 필터링이므로, 처음에는 `from`/`to` 필터만으로도 동작합니다.
 7. 보건일지 `source`(KIOSK/ADMIN)와 `number` 컬럼을 저장할지.

@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:health_room_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+jwt:
+  secret: VGhpc0lzQVZlcnlTZWN1cmVTZWNyZXRLZXlGb3JTY2hvb2xIZWFsdGhSb29tU3lzdGVtMjAyNkJvR3VuU2lsUHJvamVjdCEh
+  access-expiration: 3600000
+  refresh-expiration: 1209600000
