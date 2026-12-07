@@ -106,7 +106,7 @@ public class DataInitializer implements ApplicationRunner {
             List<GradeClass> sampleClasses = new ArrayList<>();
 
             for (int grade = 1; grade <= 3; grade++) {
-                for (int classNo = 1; classNo <= 3; classNo++) {
+                for (int classNo = 1; classNo <= 4; classNo++) {
                     sampleClasses.add(GradeClass.builder()
                             .schoolYear(currentYear)
                             .grade(grade)

@@ -1,3 +1,4 @@
+import { CalendarDays, Pencil, Pill, Trash2 } from 'lucide-react'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -39,14 +40,16 @@ export default function Purchases() {
       <LoadState of={[crud, codeList]} />
       <Card className="gap-0 p-5 overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead>보건일자</TableHead><TableHead>약품</TableHead><TableHead className="num">구입수량</TableHead><TableHead className="num">단가</TableHead><TableHead>공급처</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead><CalendarDays aria-hidden="true" />보건일자</TableHead><TableHead><Pill aria-hidden="true" />약품 / 공급처</TableHead><TableHead className="num">구입수량</TableHead><TableHead className="num">단가</TableHead><TableHead>관리</TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.id}>
-                <TableCell>{r.date}</TableCell><TableCell>{names[r.medicineId] ?? r.medicineName}</TableCell><TableCell className="num">{r.qty}</TableCell><TableCell className="num">{r.unitPrice.toLocaleString()}</TableCell><TableCell>{r.supplier}</TableCell>
+                <TableCell><b>{r.date}</b></TableCell>
+                <TableCell><b>{names[r.medicineId] ?? r.medicineName}</b><small>{r.supplier || '공급처 없음'}</small></TableCell>
+                <TableCell className="num">{r.qty}</TableCell><TableCell className="num">{r.unitPrice.toLocaleString()}</TableCell>
                 <TableCell className="actions">
-                  <Button variant="outline" size="sm" onClick={() => setEditing({ ...r })}>수정</Button>
-                  <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`약품구입: ${r.date} ${names[r.medicineId] ?? r.medicineName} ${r.qty}개`, () => crud.remove(r))}>삭제</Button>
+                  <Button variant="outline" size="sm" onClick={() => setEditing({ ...r })}><Pencil aria-hidden="true" />수정</Button>
+                  <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`약품구입: ${r.date} ${names[r.medicineId] ?? r.medicineName} ${r.qty}개`, () => crud.remove(r))}><Trash2 aria-hidden="true" />삭제</Button>
                 </TableCell>
               </TableRow>
             ))}

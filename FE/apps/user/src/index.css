@@ -27,26 +27,26 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #f4f5f7;
-  --foreground: #0f172a;
+  --radius: 0.875rem;
+  --background: #f3f3f6;
+  --foreground: #17162a;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --primary: #0f172a;
+  --card-foreground: #17162a;
+  --primary: #17162a;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  --secondary: #f0f0f5;
+  --secondary-foreground: #17162a;
+  --muted: #f0f0f5;
+  --muted-foreground: #77768a;
+  --accent: #f7f7f9;
+  --accent-foreground: #17162a;
   --destructive: #b3261e;
-  --border: #e2e5ea;
-  --input: #d5dbe3;
-  --ring: #2e7d32;
+  --border: #ececf1;
+  --input: #e2e2ea;
+  --ring: #a4a9dc;
   /* 포인트(accent) 색 */
-  --brand: #2e7d32;
-  --brand-soft: #e8f3e9;
+  --brand: #7c83c4;
+  --brand-soft: #e6e7f5;
   font-size: 15px;
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 }
@@ -55,4 +55,11 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground m-0; }
   h1, h2, p { margin: 0; }
+}
+
+/* 어드민과 같은 모양: 알약 버튼, 그림자 없는 면 */
+@layer utilities {
+  [data-slot="button"] { border-radius: 999px; box-shadow: none; }
+  [data-slot="card"] { box-shadow: none; }
+  [data-slot="input"] { background: var(--card); border-radius: 999px; box-shadow: none; }
 }

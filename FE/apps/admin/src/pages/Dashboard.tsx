@@ -1,3 +1,4 @@
+import { CalendarCheck, HeartPulse, PackageOpen, Users } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,7 @@ function DailyChart({ days }: { days: { date: string; count: number }[] }) {
           const y = pad4.t + innerH - (v / top) * innerH
           return (
             <g key={v}>
-              <line x1={pad4.l} x2={W - pad4.r} y1={y} y2={y} stroke="#e8ecf1" />
+              <line x1={pad4.l} x2={W - pad4.r} y1={y} y2={y} stroke="#ececf1" />
               <text x={pad4.l - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#64748b">{v}</text>
             </g>
           )
@@ -52,8 +53,8 @@ function DailyChart({ days }: { days: { date: string; count: number }[] }) {
           return (
             <g key={d.date} onMouseEnter={() => setHover(i)}>
               <rect x={pad4.l + slot * i} y={pad4.t} width={slot} height={innerH} fill="transparent" />
-              <rect x={x} y={y} width={barW} height={Math.max(h, d.count ? 2 : 0)} rx={3}
-                fill={isToday ? '#0f172a' : '#2e7d32'} opacity={hover === null || hover === i ? 1 : 0.45} />
+              <rect x={x} y={y} width={barW} height={Math.max(h, d.count ? 2 : 0)} rx={8}
+                fill={isToday ? '#7c83c4' : '#d9dbef'} opacity={hover === null || hover === i ? 1 : 0.55} />
               {days.length <= 14 && d.count > 0 && (
                 <text x={x + barW / 2} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="#111">{d.count}</text>
               )}
@@ -130,12 +131,15 @@ export default function Dashboard() {
       <PageHeader title="대시보드" desc={t} />
       <div className="grid cols-4">
         <div className="stat">
-          <span>오늘 방문</span><strong>{todayCount}</strong>
-          <span>{diff === 0 ? '어제와 같음' : diff > 0 ? `어제보다 ${diff}명 ↑` : `어제보다 ${-diff}명 ↓`}</span>
+          <i><Users size={17} aria-hidden="true" /></i>
+          <div>
+            <span>오늘 방문</span><strong>{todayCount}</strong>
+            <span>{diff === 0 ? '어제와 같음' : diff > 0 ? `어제보다 ${diff}명 ↑` : `어제보다 ${-diff}명 ↓`}</span>
+          </div>
         </div>
-        <div className="stat"><span>이번 달 방문</span><strong>{monthLogs.length}</strong></div>
-        <div className="stat"><span>요양호자</span><strong>{chronic.items.length}</strong></div>
-        <div className="stat"><span>재고 부족 약품</span><strong>{low.length}</strong></div>
+        <div className="stat"><i><CalendarCheck size={17} aria-hidden="true" /></i><div><span>이번 달 방문</span><strong>{monthLogs.length}</strong></div></div>
+        <div className="stat"><i><HeartPulse size={17} aria-hidden="true" /></i><div><span>요양호자</span><strong>{chronic.items.length}</strong></div></div>
+        <div className="stat"><i><PackageOpen size={17} aria-hidden="true" /></i><div><span>재고 부족 약품</span><strong>{low.length}</strong></div></div>
       </div>
 
       <Card className="gap-0 p-5" style={{ marginTop: 16 }}>

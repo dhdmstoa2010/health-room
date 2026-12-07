@@ -24,7 +24,7 @@ export function Shell({
   const idx = ORDER.indexOf(step)
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="border-b border-input py-3">
+      <header className="border-b py-3">
         <ol className="m-0 mx-auto flex w-fit list-none items-center gap-2.5 p-0" aria-label="접수 단계">
           {ORDER.map((s, i) => {
             const done = step === 'done' || i < idx
@@ -33,7 +33,7 @@ export function Shell({
             const Row = editable ? 'button' : 'div'
             return (
               <Fragment key={s}>
-                {i > 0 && <li aria-hidden className={cn('h-0.5 w-12 rounded-full bg-[#d9d9d9]', i <= idx || step === 'done' ? 'bg-brand' : '')} />}
+                {i > 0 && <li aria-hidden className={cn('h-0.5 w-12 rounded-full bg-input', i <= idx || step === 'done' ? 'bg-brand' : '')} />}
                 <li aria-current={current ? 'step' : undefined}>
                   <Row
                     {...(editable ? { type: 'button' as const, onClick: () => onJump(s as 'student' | 'symptom'), title: `${LABELS[i]} 수정하기` } : {})}
@@ -41,7 +41,7 @@ export function Shell({
                   >
                     <b
                       className={cn(
-                        'grid size-6 shrink-0 place-items-center rounded-full bg-[#c9c9c9] text-xs text-white',
+                        'grid size-6 shrink-0 place-items-center rounded-full bg-[#c4c4d2] text-xs text-white',
                         (current || done) && 'bg-brand',
                       )}
                     >
@@ -69,7 +69,7 @@ export function Shell({
 export function PageTitle({ title, sub, divider, children }: { title: string; sub?: string; divider?: boolean; children?: ReactNode }) {
   return (
     <div className={cn('mb-8', divider && 'border-b border-input pb-6')}>
-      <h1 className="text-5xl font-extrabold tracking-tight">{title}</h1>
+      <h1 className="text-5xl font-semibold tracking-tight">{title}</h1>
       {sub && <p className="mt-2 text-base font-normal text-muted-foreground">{sub}</p>}
       {children}
     </div>
@@ -78,7 +78,7 @@ export function PageTitle({ title, sub, divider, children }: { title: string; su
 
 export function StudentBanner({ grade, classNo, number, name }: { grade: number; classNo: number; number: number; name: string }) {
   return (
-    <p className="mt-6 text-right text-lg font-bold tracking-tight">
+    <p className="mt-6 ml-auto w-fit rounded-full bg-linear-to-r from-[#ecebf5] to-[#d4d6ee] px-5 py-2 text-lg font-semibold tracking-tight">
       <span className="text-muted-foreground">
         {grade}학년 {classNo}반 {number}번
       </span>{' '}

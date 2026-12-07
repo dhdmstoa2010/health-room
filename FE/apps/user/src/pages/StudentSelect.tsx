@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PageTitle } from '@/components/Shell'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import type { ClassInfo } from '../lib/api'
+import { useEnterKey } from '@/components/useEnterKey'
+import { fetchStudents, type ClassInfo, type Student } from '../lib/api'
 import type { Flow } from '../lib/useFlow'
 
 /** show=false여도 자리는 유지해(invisible) 화면 높이를 항상 꽉 채운다. */
@@ -24,45 +24,55 @@ function Section({ label, show, level, children }: { label: string; show: boolea
   )
 }
 
-/** 학년 → 반 → 번호를 한 페이지에서 단계적으로 노출하고, 번호를 고르면 이름을 받는다. */
+/** 학년 → 반 → 번호를 한 페이지에서 단계적으로 노출하고, 이름은 서버에서 번호로 찾는다. */
 export function StudentSelect({ classes, flow, onNext }: { classes: ClassInfo[]; flow: Flow; onNext: (f: Flow) => void }) {
   const [grade, setGrade] = useState(flow.grade)
   const [classNo, setClassNo] = useState(flow.classNo)
   const [number, setNumber] = useState(flow.number)
-  const [name, setName] = useState(flow.name)
+  // 어느 반의 목록인지 함께 들고 있어, 반을 바꾼 직후 이전 반 학생이 보이지 않게 한다
+  const [roster, setRoster] = useState<{ key: string; students: Student[] } | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const grades = [...new Set(classes.map((c) => c.grade))].sort((a, b) => a - b)
   const classNos = [...new Set(classes.filter((c) => c.grade === grade).map((c) => c.classNo))].sort((a, b) => a - b)
   const selected = classes.find((c) => c.grade === grade && c.classNo === classNo)
-  const studentCount = selected?.studentCount ?? 0
+  const key = `${grade}-${classNo}`
+  const students = roster?.key === key ? roster.students : []
+  const student = students.find((s) => s.number === number)
+
+  useEffect(() => {
+    if (!grade || !classNo) return
+    let alive = true
+    setFailed(false)
+    fetchStudents(grade, classNo)
+      .then((students) => alive && setRoster({ key: `${grade}-${classNo}`, students }))
+      .catch(() => alive && setFailed(true))
+    return () => {
+      alive = false
+    }
+  }, [grade, classNo])
 
   const pickGrade = (g: number) => {
     if (g === grade) return
     setGrade(g)
-    setClassNo(null) // 학년이 바뀌면 반·번호·이름 초기화
+    setClassNo(null) // 학년이 바뀌면 반·번호 초기화
     setNumber(null)
-    setName('')
   }
   const pickClass = (c: number) => {
     if (c === classNo) return
     setClassNo(c)
-    setNumber(null) // 반이 바뀌면 번호·이름 초기화
-    setName('')
-  }
-  const pickNumber = (n: number) => {
-    if (n === number) return
-    setNumber(n)
-    setName('') // 다른 학생이므로 이름 초기화
+    setNumber(null) // 반이 바뀌면 번호 초기화
   }
 
-  const ready = !!(selected && number && number <= studentCount && name.trim())
-  const submit = () => {
-    if (ready) onNext({ step: 'symptom', grade, classNo, number, name: name.trim() })
-  }
+  const ready = !!(selected && student)
+  const submit = useCallback(() => {
+    if (selected && student) onNext({ step: 'symptom', grade, classNo, number: student.number, name: student.name })
+  }, [selected, student, grade, classNo, onNext])
+  useEnterKey(ready, submit)
 
   return (
     <>
-      <PageTitle divider title="보건실 접수" sub="학년, 반, 번호를 고르고 이름을 입력해 주세요." />
+      <PageTitle divider title="보건실 접수" sub="학년, 반, 번호를 골라 주세요." />
       <div className="flex flex-col gap-6">
         <Section label="학년" show level={1}>
           <div className="grid grid-cols-3 gap-5">
@@ -87,12 +97,12 @@ export function StudentSelect({ classes, flow, onNext }: { classes: ClassInfo[];
         <Section label="번호" show={!!(grade && classNo)} level={3}>
           {grade && classNo && (
             <div className="grid grid-cols-4 gap-5 md:grid-cols-8">
-              {Array.from({ length: studentCount }, (_, i) => i + 1).map((n) => (
+              {students.map(({ number: n }) => (
                 <Button
                   key={n}
                   variant={number === n ? 'default' : 'outline'}
                   className={LEVEL[3].button}
-                  onClick={() => pickNumber(n)}
+                  onClick={() => setNumber(n)}
                 >
                   {n}
                 </Button>
@@ -102,28 +112,12 @@ export function StudentSelect({ classes, flow, onNext }: { classes: ClassInfo[];
         </Section>
       </div>
       {!classes.length && <p className="mt-4 text-sm text-destructive" role="alert">등록된 학급이 없어요. 보건 선생님께 알려 주세요.</p>}
-      {selected && !studentCount && <p className="mt-4 text-sm text-destructive" role="alert">이 반은 학생 수가 등록되지 않았어요. 보건 선생님께 알려 주세요.</p>}
-      {selected && number && number <= studentCount && (
-        <form
-          className="mt-6 flex gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
-          <Input
-            key={`${grade}-${classNo}-${number}`}
-            className="h-[54px] flex-1 px-5 text-[1.2rem] md:text-[1.2rem]"
-            placeholder="이름을 입력해 주세요"
-            aria-label="이름"
-            autoComplete="off"
-            maxLength={50}
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Button type="submit" className="h-[54px] min-w-[144px] text-[1.05rem]" disabled={!ready}>다음</Button>
-        </form>
+      {failed && <p className="mt-4 text-sm text-destructive" role="alert">학생 목록을 불러오지 못했어요. 보건 선생님께 알려 주세요.</p>}
+      {ready && (
+        <div className="mt-6 flex items-center justify-end gap-6">
+          <p className="text-[1.2rem] font-semibold" role="status">{student.name}</p>
+          <Button className="h-[54px] min-w-[144px] text-[1.05rem]" onClick={submit}>다음</Button>
+        </div>
       )}
     </>
   )
