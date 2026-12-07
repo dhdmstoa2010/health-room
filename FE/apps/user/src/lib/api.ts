@@ -7,7 +7,6 @@ export type Catalog = { classes: ClassInfo[]; symptoms: Option[]; treatments: Op
 
 /** 직접 입력한 증상은 이 코드로 접수하고 내용은 symptomDetail 에 담는다 */
 const ETC_SYMPTOM = 'ETC'
-const DEFAULT_TREATMENTS = ['휴식', '안정']
 
 export class ApiError extends Error {}
 
@@ -47,11 +46,10 @@ const findSymptom = (catalog: Catalog, name: string) => catalog.symptoms.find((s
 /** 화면에 보여줄 증상 이름. '기타'는 선택기가 직접 입력 항목으로 따로 보여준다. */
 export const symptomNames = (catalog: Catalog) => catalog.symptoms.map((s) => s.codeName).filter((n) => n !== '기타')
 
-/** 증상에 연결된 추천 처치. 없으면 기본값. */
+/** 증상에 연결된 추천 처치. 없으면 빈 목록이라 학생이 '기타'로 직접 적는다. */
 export function treatmentNames(catalog: Catalog, symptom: string): string[] {
   const code = findSymptom(catalog, symptom)?.code
-  const names = code ? catalog.treatments.filter((t) => t.parentCode === code).map((t) => t.codeName) : []
-  return names.length ? names : DEFAULT_TREATMENTS
+  return code ? catalog.treatments.filter((t) => t.parentCode === code).map((t) => t.codeName) : []
 }
 
 export type Visit = { grade: number; classNo: number; number: number; name: string; symptom: string; treatment: string }
