@@ -1,3 +1,4 @@
+import { PersonCell } from '@/components/common/person-cell'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -116,7 +117,7 @@ export default function HealthLogs() {
             <span className="muted">총 {rows.length}건</span>
           </div>
           <div className="table-wrap">
-            <Table className="two-line">
+            <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead><CalendarDays aria-hidden="true" />일시</TableHead>
@@ -134,13 +135,7 @@ export default function HealthLogs() {
                       <small>{l.time}</small>
                     </TableCell>
                     <TableCell>
-                      <div className="person">
-                        <i aria-hidden="true">{l.studentName.slice(0, 1)}</i>
-                        <div>
-                          <b>{l.studentName}</b>
-                          <small>{classLabel(l.grade, l.classNo)} {l.number}번</small>
-                        </div>
-                      </div>
+                      <PersonCell name={l.studentName} sub={`${classLabel(l.grade, l.classNo)} ${l.number}번`} />
                     </TableCell>
                     <TableCell>
                       <SymptomBadge name={names[l.symptomId] ?? l.symptomId} color={symColors[names[l.symptomId]]} />

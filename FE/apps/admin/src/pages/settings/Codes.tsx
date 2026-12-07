@@ -55,7 +55,7 @@ export default function Codes() {
       <LoadState of={[crud, logs, purchases]} />
       <Card className="gap-0 p-5 overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead>코드명</TableHead><TableHead>상태</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>코드명</TableHead><TableHead>상태</TableHead><TableHead>관리</TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((c) => (
               <TableRow key={c.id}>

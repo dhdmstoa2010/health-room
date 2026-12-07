@@ -1,3 +1,5 @@
+import { PersonCell } from '@/components/common/person-cell'
+import { CalendarDays, ClipboardList, Hospital as HospitalIcon, Pencil, Trash2, UserRound } from 'lucide-react'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -39,15 +41,17 @@ export default function Hospital() {
       <LoadState of={[crud, classes]} />
       <Card className="gap-0 p-5 overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead>일자</TableHead><TableHead>학년반</TableHead><TableHead>이름</TableHead><TableHead>병원</TableHead><TableHead>이송</TableHead><TableHead>사유</TableHead><TableHead>조치사항</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead><CalendarDays aria-hidden="true" />일자</TableHead><TableHead><UserRound aria-hidden="true" />학생</TableHead><TableHead><HospitalIcon aria-hidden="true" />병원 / 이송</TableHead><TableHead><ClipboardList aria-hidden="true" />사유 / 조치사항</TableHead><TableHead>관리</TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.id}>
-                <TableCell>{r.date}</TableCell><TableCell>{classLabel(r.grade, r.classNo)} {r.number}번</TableCell><TableCell>{r.studentName}</TableCell>
-                <TableCell>{r.hospital}</TableCell><TableCell>{r.transport && <Badge variant="default">{r.transport}</Badge>}</TableCell><TableCell>{r.reason}</TableCell><TableCell>{r.action}</TableCell>
+                <TableCell><b>{r.date}</b></TableCell>
+                <TableCell><PersonCell name={r.studentName} sub={`${classLabel(r.grade, r.classNo)} ${r.number}번`} /></TableCell>
+                <TableCell><b>{r.hospital}</b>{r.transport && <small><Badge variant="default">{r.transport}</Badge></small>}</TableCell>
+                <TableCell><b>{r.reason}</b><small>{r.action || '조치사항 없음'}</small></TableCell>
                 <TableCell className="actions">
-                  <Button variant="outline" size="sm" onClick={() => setEditing({ ...r })}>수정</Button>
-                  <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`병원치료: ${r.date} ${classLabel(r.grade, r.classNo)} ${r.studentName}`, () => crud.remove(r))}>삭제</Button>
+                  <Button variant="outline" size="sm" onClick={() => setEditing({ ...r })}><Pencil aria-hidden="true" />수정</Button>
+                  <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`병원치료: ${r.date} ${classLabel(r.grade, r.classNo)} ${r.studentName}`, () => crud.remove(r))}><Trash2 aria-hidden="true" />삭제</Button>
                 </TableCell>
               </TableRow>
             ))}

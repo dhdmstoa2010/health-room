@@ -174,16 +174,19 @@ table.table { width: 100%; border-collapse: collapse; }
 .bar i { display: block; height: 100%; border-radius: 999px; background: var(--green); }
 .muted { color: var(--gray-500); }
 
-/* ---------- two-line table ---------- */
-.two-line th { padding: 10px 14px; border-bottom: 1px solid var(--gray-300); color: var(--gray-500); font-weight: 500; white-space: nowrap; }
-.two-line th svg { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
-.two-line td { padding: 12px 14px; border-bottom: 1px solid var(--gray-300); vertical-align: middle; white-space: normal; }
-.two-line th + th, .two-line td + td { border-left: 1px solid var(--gray-100); }
-.two-line tbody tr:hover { background: var(--gray-50); }
-.two-line td > b, .two-line .person b { display: block; font-size: 14px; font-weight: 600; }
-.two-line small { display: block; margin-top: 3px; font-size: 12px; color: var(--gray-500); }
-.two-line td.actions { white-space: nowrap; width: 1%; }
-.two-line td.actions [data-slot="button"] + [data-slot="button"] { margin-left: 4px; }
+/* ---------- data table (두 줄 표) ---------- */
+[data-slot="table"] th { padding: 10px 14px; border-bottom: 1px solid var(--gray-300); color: var(--gray-500); font-weight: 500; white-space: nowrap; }
+[data-slot="table"] th svg { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+[data-slot="table"] td { padding: 12px 14px; border-bottom: 1px solid var(--gray-300); vertical-align: middle; white-space: normal; }
+[data-slot="table"] th + th, [data-slot="table"] th + td, [data-slot="table"] td + td { border-left: 1px solid var(--gray-100); }
+[data-slot="table"] tbody tr:hover { background: var(--gray-50); }
+[data-slot="table"] td > b, [data-slot="table"] .person b { display: block; font-size: 14px; font-weight: 600; }
+[data-slot="table"] td.num > b { display: inline; }
+[data-slot="table"] small { display: block; margin-top: 3px; font-size: 12px; color: var(--gray-500); }
+[data-slot="table"] .num { text-align: right; font-variant-numeric: tabular-nums; }
+[data-slot="table"] td.actions { text-align: right; white-space: nowrap; width: 1%; }
+[data-slot="table"] td.actions [data-slot="button"] + [data-slot="button"] { margin-left: 4px; }
+[data-slot="table"] tfoot td { font-weight: 700; }
 .person { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .person > i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 999px; background: #e6e7f5; color: #4a5099; font-style: normal; font-weight: 600; }
 
