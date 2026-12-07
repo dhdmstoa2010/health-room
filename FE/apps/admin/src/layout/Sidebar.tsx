@@ -19,9 +19,6 @@ function Icon({ path }: { path: keyof typeof ICONS }) {
 export function Sidebar({ path, open = false }: { path: string; open?: boolean }) {
   return (
   <aside className={`sidebar ${open ? 'open' : ''}`}>
-    <div className="brand">
-      보건실 관리
-    </div>
     <a className={`nav-link ${path === 'dashboard' ? 'active' : ''}`} href="#/dashboard">
       <House size={16} aria-hidden="true" />
       대시보드
