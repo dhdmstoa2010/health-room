@@ -4,14 +4,12 @@ import { useSyncExternalStore } from 'react'
  * 어드민 인증(비밀번호 전용).
  * - VITE_API_URL(예: https://host/api/admin)이 있으면 POST {VITE_API_URL}/auth/login 으로 서버에 검증한다.
  *   화면은 비밀번호만 받으므로 loginId 는 기본 관리자 계정으로 고정한다.
- * - 없으면 개발 모드(`npm run dev`)에서만 목업으로 동작하며 VITE_ADMIN_PASSWORD(기본 admin1234)와 비교한다.
- *   운영 빌드에서는 서버 없이 로그인할 수 없다.
+ * - 없으면 로그인할 수 없다.
  */
 const TOKEN_KEY = 'health-room:admin:token'
 const REFRESH_KEY = 'health-room:admin:refresh-token'
 const ADMIN_LOGIN_ID = 'admin'
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
-const MOCK_PASSWORD = (import.meta.env.VITE_ADMIN_PASSWORD as string | undefined) ?? 'admin1234'
 
 export class LoginError extends Error {
   kind: 'wrong' | 'network'
@@ -51,16 +49,9 @@ function setTokens(access: string | null, refresh: string | null = null) {
 }
 
 /* ---------- API ---------- */
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
 /** POST /auth/login  { loginId, password } → 200 { data: { accessToken } } / 401 비밀번호 불일치 */
 export async function login(password: string): Promise<void> {
-  if (!API_URL) {
-    if (!import.meta.env.DEV) throw new LoginError('network', '서버 주소(VITE_API_URL)가 설정되지 않았습니다.')
-    await delay(300)
-    if (password !== MOCK_PASSWORD) throw new LoginError('wrong', '비밀번호가 올바르지 않습니다.')
-    return setTokens('mock-admin-token')
-  }
+  if (!API_URL) throw new LoginError('network', '서버 주소(VITE_API_URL)가 설정되지 않았습니다.')
 
   let res: Response
   try {
