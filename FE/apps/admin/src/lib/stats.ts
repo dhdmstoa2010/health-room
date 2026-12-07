@@ -28,6 +28,12 @@ export function ledgerFor(medicineId: string, ledger: LedgerRow[]): LedgerRow[] 
 
 export const signedQty = (e: LedgerRow) => (e.kind === '입고' ? e.qty : -e.qty)
 
+/**
+ * 현재 재고. 서버가 재고 부족을 판단하는 값(가장 나중에 기록된 수불의 재고)과 같게 맞춘다.
+ * 입출고를 더해 계산하면 보관기간 정리로 오래된 기록이 지워졌을 때 서버 재고와 달라질 수 있다.
+ */
 export function stockOf(medicineId: string, ledger: LedgerRow[]): number {
-  return ledgerFor(medicineId, ledger).reduce((s, e) => s + signedQty(e), 0)
+  let last: LedgerRow | undefined
+  for (const e of ledger) if (e.medicineId === medicineId && (!last || e.id > last.id)) last = e
+  return last?.stock ?? 0
 }

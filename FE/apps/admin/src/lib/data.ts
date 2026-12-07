@@ -68,7 +68,8 @@ export type Purchase = {
   unit: string | null
   expiryDate: string | null
 }
-export type LedgerRow = { id: number; date: string; medicineId: string; kind: '입고' | '출고'; qty: number; note: string }
+/** stock 은 이 기록을 남긴 직후의 서버 재고 (서버는 마지막 기록의 stock 으로 재고 부족을 판단한다) */
+export type LedgerRow = { id: number; date: string; medicineId: string; kind: '입고' | '출고'; qty: number; stock: number; note: string }
 export type Schedule = {
   id: string
   date: string
@@ -463,6 +464,7 @@ type LedgerDto = {
   ioType: 'IN' | 'OUT'
   inQuantity: number
   outQuantity: number
+  stockQuantity: number
   remark: string | null
 }
 
@@ -476,6 +478,7 @@ export const useLedger = () =>
         medicineId: d.medicineCode,
         kind: d.ioType === 'IN' ? '입고' : '출고',
         qty: d.ioType === 'IN' ? d.inQuantity : d.outQuantity,
+        stock: d.stockQuantity,
         note: text(d.remark),
       })),
     save: () => Promise.reject(new Error('수불 기록은 직접 수정할 수 없습니다.')),

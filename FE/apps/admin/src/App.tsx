@@ -38,14 +38,16 @@ export default function App() {
 
 function AdminShell() {
   const [path, setPath] = useState(currentPath)
+  const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
-    const onChange = () => setPath(currentPath())
+    // 페이지를 옮기면 모바일 메뉴를 닫는다
+    const onChange = () => {
+      setPath(currentPath())
+      setMenuOpen(false)
+    }
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
-
-  const [menuOpen, setMenuOpen] = useState(false)
-  useEffect(() => setMenuOpen(false), [path])
 
   const Page = ROUTES[path] ?? Dashboard
 
