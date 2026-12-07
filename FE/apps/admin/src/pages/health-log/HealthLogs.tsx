@@ -6,6 +6,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/common/date-picker'
+import { CalendarDays, ClipboardList, Pencil, Stethoscope, Trash2, UserRound, CalendarArrowUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   ETC_SYMPTOM, changeLogDate, classLabel, nameMap, today, useClasses, useCodes, useLogs, type HealthLog,
@@ -104,7 +105,7 @@ export default function HealthLogs() {
 
       <LoadState of={[logs, codeList, classList]} />
 
-      <div className="grid side">
+      <div>
         <Card className="gap-0 p-5">
           <div className="toolbar">
             <DatePicker value={from} onChange={(v) => setFrom(v)} />
@@ -115,31 +116,44 @@ export default function HealthLogs() {
             <span className="muted">총 {rows.length}건</span>
           </div>
           <div className="table-wrap">
-            <Table>
+            <Table className="two-line">
               <TableHeader>
-                <TableRow><TableHead>일자</TableHead><TableHead>시간</TableHead><TableHead>학년반</TableHead><TableHead>이름</TableHead><TableHead>증상분류</TableHead><TableHead>처치 / 약품</TableHead><TableHead /></TableRow>
+                <TableRow>
+                  <TableHead><CalendarDays aria-hidden="true" />일시</TableHead>
+                  <TableHead><UserRound aria-hidden="true" />학생</TableHead>
+                  <TableHead><Stethoscope aria-hidden="true" />증상</TableHead>
+                  <TableHead><ClipboardList aria-hidden="true" />처치 / 약품</TableHead>
+                  <TableHead>관리</TableHead>
+                </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((l) => (
                   <TableRow key={l.id}>
-                    <TableCell>{l.date}</TableCell>
-                    <TableCell>{l.time}</TableCell>
-                    <TableCell>{classLabel(l.grade, l.classNo)}</TableCell>
-                    <TableCell>{l.studentName}</TableCell>
+                    <TableCell>
+                      <b>{l.date}</b>
+                      <small>{l.time}</small>
+                    </TableCell>
+                    <TableCell>
+                      <div className="person">
+                        <i aria-hidden="true">{l.studentName.slice(0, 1)}</i>
+                        <div>
+                          <b>{l.studentName}</b>
+                          <small>{classLabel(l.grade, l.classNo)} {l.number}번</small>
+                        </div>
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <SymptomBadge name={names[l.symptomId] ?? l.symptomId} color={symColors[names[l.symptomId]]} />
-                      {l.symptomDetail && <div className="muted">{l.symptomDetail}</div>}
+                      <small>{l.symptomDetail || '상세 없음'}</small>
                     </TableCell>
                     <TableCell>
-                      {l.treatment}
-                      {l.medicines.length > 0 && (
-                        <div className="muted">{l.medicines.map((m) => `${names[m.medicineId] ?? m.name} ${m.qty}`).join(', ')}</div>
-                      )}
+                      <b>{l.treatment || '-'}</b>
+                      <small>{l.medicines.map((m) => `${names[m.medicineId] ?? m.name} ${m.qty}`).join(', ') || '약품 없음'}</small>
                     </TableCell>
                     <TableCell className="actions">
-                      <Button variant="outline" size="sm" onClick={() => openEdit(l)}>수정</Button>
-                      <Button variant="outline" size="sm" onClick={() => setMoving({ log: l, date: l.date })}>일자변경</Button>
-                      <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`보건일지: ${l.date} ${classLabel(l.grade, l.classNo)} ${l.studentName}`, () => logs.remove(l))}>삭제</Button>
+                      <Button variant="outline" size="sm" onClick={() => openEdit(l)}><Pencil aria-hidden="true" />수정</Button>
+                      <Button variant="outline" size="sm" onClick={() => setMoving({ log: l, date: l.date })}><CalendarArrowUp aria-hidden="true" />일자변경</Button>
+                      <Button variant="outline" className="text-destructive" size="sm" onClick={() => ask(`보건일지: ${l.date} ${classLabel(l.grade, l.classNo)} ${l.studentName}`, () => logs.remove(l))}><Trash2 aria-hidden="true" />삭제</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -149,7 +163,7 @@ export default function HealthLogs() {
           </div>
         </Card>
 
-        <div>
+        <div className="grid cols-2" style={{ marginTop: 16, alignItems: 'start' }}>
           <Card className="gap-0 p-5">
             <h2>증상분류 통계</h2>
             <BarList items={stats.symptom} colors={symColors} />
